@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Decision Clarity Check</title>
+  <meta name="description" content="A quick, pressure-free tool to understand why a housing decision feels heavy — and what would make it clearer." />
+
+  <!-- Google Tag Manager -->
+  <script>
+    (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+    new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+    j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+    'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+    })(window,document,'script','dataLayer','GTM-MH9X9NGV');
+  </script>
+  <!-- End GTM -->
+
+  <style>
+    :root { --max: 820px; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin:0; background:#fff; color:#111; }
+    .wrap { max-width: var(--max); margin: 0 auto; padding: 24px 16px 48px; }
+    .card { border: 1px solid #e8e8e8; border-radius: 14px; padding: 18px; box-shadow: 0 1px 0 rgba(0,0,0,0.03); }
+    h1 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.02em; }
+    p { line-height: 1.45; }
+    .muted { color:#555; }
+    .pill { display:inline-block; padding: 6px 10px; border-radius: 999px; background:#f6f6f6; font-size: 12px; color:#333; }
+    .q { margin-top: 16px; padding-top: 16px; border-top: 1px solid #eee; }
+    .q:first-of-type { border-top:0; padding-top:0; }
+    .q-title { font-weight: 600; margin: 0 0 10px; }
+    .scale { display:grid; grid-template-columns: 1fr; gap: 8px; }
+    .row { display:grid; grid-template-columns: 28px 1fr; gap: 10px; align-items:center; padding: 10px; border:1px solid #eee; border-radius: 10px; }
+    .row:hover { background:#fafafa; }
+    input[type="radio"] { transform: scale(1.1); }
+    .btns { display:flex; gap:10px; flex-wrap:wrap; margin-top: 18px; }
+    button { border:0; border-radius: 10px; padding: 12px 14px; font-weight: 600; cursor:pointer; }
+    .primary { background:#111; color:#fff; }
+    .secondary { background:#f2f2f2; color:#111; }
+    .primary:disabled { background:#999; cursor:not-allowed; }
+    .result { margin-top: 16px; padding: 14px; border-radius: 12px; background:#f7f7f7; border: 1px solid #e8e8e8; }
+    .score { font-size: 44px; font-weight: 800; margin: 0; letter-spacing:-0.03em; }
+    .band { font-weight: 700; margin: 6px 0 0; }
+    .small { font-size: 13px; color:#555; }
+    .footer-note { margin-top: 14px; font-size: 12px; color:#666; }
+    .inline { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .top { display:flex; gap:12px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; }
+    .brand { font-size: 12px; color:#666; }
+    .error { color:#b00020; font-weight: 600; margin-top: 10px; }
+  </style>
+</head>
+
+<body>
+  <!-- GTM (noscript) -->
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-MH9X9NGV"
+  height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+  <!-- End GTM (noscript) -->
+
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <div class="inline">
+          <span class="pill">3 minutes</span>
+          <span class="pill">No email required</span>
+          <span class="pill">Pressure-free</span>
+        </div>
+        <h1>Decision Clarity Check</h1>
+        <p class="muted">If you’ve been thinking about moving, listing, buying, or “waiting”… this helps you pinpoint what’s making the decision feel heavier than it should.</p>
+      </div>
+      <div class="brand">Built by a local real estate pro who prefers clarity over pressure.</div>
+    </div>
+
+    <div class="card" id="quizCard">
+      <p class="small"><strong>How to answer:</strong> Pick the option that’s most true for you <em>right now</em>.</p>
+
+      <form id="quizForm"></form>
+
+      <div class="btns">
+        <button class="primary" id="btnScore" type="button" disabled>Get my score</button>
+        <button class="secondary" id="btnReset" type="button">Reset</button>
+      </div>
+
+      <div id="error" class="error" style="display:none;"></div>
+
+      <div id="result" class="result" style="display:none;">
+        <p class="small" style="margin:0 0 6px;"><strong>Your Decision Clarity Score</strong> (0–100)</p>
+        <p class="score" id="scoreText">—</p>
+        <p class="band" id="bandText"></p>
+        <p class="muted" id="summaryText" style="margin-top:10px;"></p>
+
+        <ul class="muted" id="nextSteps" style="margin:10px 0 0 18px;"></ul>
+
+        <div class="footer-note">
+          <strong>Privacy note:</strong> this page doesn’t ask for your name, email, or phone. If analytics are enabled, it may record anonymous, aggregated responses to help identify common themes (no personal info).
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== Quiz content (toned-down, decision-language) ======
+    const QUESTIONS = [
+      { id: "q1", text: "I have a lot of moving pieces in my life right now.", type: "friction" },
+      { id: "q2", text: "I tend to delay big decisions when too many variables are involved.", type: "friction" },
+      { id: "q3", text: "Thinking about housing decisions feels more complicated than it should.", type: "friction" },
+
+      { id: "q4", text: "I feel confident I understand my financial options.", type: "reverse" }, // reverse scored
+
+      { id: "q5", text: "Different advice has made this decision harder, not easier.", type: "friction" },
+      { id: "q6", text: "I’m unsure which details actually matter most right now.", type: "friction" },
+
+      { id: "q7", text: "Waiting feels safer than acting, even if I’m not sure it’s better.", type: "friction" },
+      { id: "q8", text: "I worry about making the wrong move more than missing the right one.", type: "friction" },
+      { id: "q9", text: "I’ve second-guessed this decision more than once.", type: "friction" },
+
+      { id: "q10", text: "I currently have the time and focus to handle a move smoothly.", type: "reverse" } // reverse scored
+    ];
+
+    const OPTIONS = [
+      { label: "Strongly Disagree", value: 1 },
+      { label: "Disagree", value: 2 },
+      { label: "Neutral", value: 3 },
+      { label: "Agree", value: 4 },
+      { label: "Strongly Agree", value: 5 }
+    ];
+
+    const form = document.getElementById("quizForm");
+    const btnScore = document.getElementById("btnScore");
+    const btnReset = document.getElementById("btnReset");
+    const result = document.getElementById("result");
+    const scoreText = document.getElementById("scoreText");
+    const bandText = document.getElementById("bandText");
+    const summaryText = document.getElementById("summaryText");
+    const nextSteps = document.getElementById("nextSteps");
+    const errorEl = document.getElementById("error");
+
+    // Build UI
+    QUESTIONS.forEach((q, idx) => {
+      const qWrap = document.createElement("div");
+      qWrap.className = "q";
+      qWrap.innerHTML = `<div class="q-title">${idx+1}. ${q.text}</div>`;
+      const scale = document.createElement("div");
+      scale.className = "scale";
+
+      OPTIONS.forEach(opt => {
+        const row = document.createElement("label");
+        row.className = "row";
+        row.innerHTML = `
+          <input type="radio" name="${q.id}" value="${opt.value}" />
+          <div>${opt.label}</div>
+        `;
+        scale.appendChild(row);
+      });
+
+      qWrap.appendChild(scale);
+      form.appendChild(qWrap);
+    });
+
+    // Enable score button when all answered
+    form.addEventListener("change", () => {
+      errorEl.style.display = "none";
+      btnScore.disabled = !allAnswered();
+    });
+
+    btnReset.addEventListener("click", () => {
+      form.reset();
+      btnScore.disabled = true;
+      result.style.display = "none";
+      errorEl.style.display = "none";
+
+      // analytics: reset event
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({ event: "decision_quiz_reset" });
+    });
+
+    btnScore.addEventListener("click", () => {
+      if (!allAnswered()) {
+        showError("Please answer all questions to get your score.");
+        return;
+      }
+
+      const answers = getAnswers();          // raw 1..5
+      const frictionRaw = computeFrictionRaw(answers); // 10..50
+      const frictionPct = ((frictionRaw - 10) / 40) * 100; // 0..100
+      const clarity = clamp(Math.round(100 - frictionPct), 0, 100); // 0..100 (higher = better)
+
+      const band = getBand(clarity);
+      const { summary, steps } = getGuidance(band);
+
+      scoreText.textContent = clarity;
+      bandText.textContent = band;
+      summaryText.textContent = summary;
+
+      nextSteps.innerHTML = "";
+      steps.forEach(s => {
+        const li = document.createElement("li");
+        li.textContent = s;
+        nextSteps.appendChild(li);
+      });
+
+      result.style.display = "block";
+      result.scrollIntoView({ behavior: "smooth", block: "start" });
+
+      // ====== Anonymous analytics event via dataLayer ======
+      // NOTE: this contains no PII, just answers + score.
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({
+        event: "decision_quiz_submit",
+        decision_clarity_score: clarity,
+        decision_clarity_band: band,
+        // Include question answers (q1..q10). GA4 supports up to 25 event params.
+        ...answers
+      });
+    });
+
+    function allAnswered() {
+      return QUESTIONS.every(q => form.querySelector(`input[name="${q.id}"]:checked`));
+    }
+
+    function getAnswers() {
+      const out = {};
+      QUESTIONS.forEach(q => {
+        const v = parseInt(form.querySelector(`input[name="${q.id}"]:checked`).value, 10);
+        out[q.id] = v;
+      });
+      return out;
+    }
+
+    function computeFrictionRaw(answers) {
+      // Most items are "friction" (higher = more drag). Reverse items are flipped.
+      let sum = 0;
+      QUESTIONS.forEach(q => {
+        const v = answers[q.id];
+        if (q.type === "reverse") {
+          sum += (6 - v); // flip: 1->5, 5->1
+        } else {
+          sum += v;
+        }
+      });
+      return sum; // 10..50
+    }
+
+    function getBand(clarity) {
+      if (clarity >= 70) return "High clarity";
+      if (clarity >= 40) return "Mixed clarity";
+      return "Low clarity";
+    }
+
+    function getGuidance(band) {
+      if (band === "High clarity") {
+        return {
+          summary: "You’re thinking clearly. Any delay is likely strategic (timing, logistics, or waiting on one missing detail) rather than confusion.",
+          steps: [
+            "Run a simple numbers check (equity, monthly payment, and realistic next-home budget).",
+            "Pick a rough timeline window (even if it’s flexible).",
+            "Identify the one missing piece that would make you 10% more confident."
+          ]
+        };
+      }
+      if (band === "Mixed clarity") {
+        return {
+          summary: "You’re not far off — it just sounds like there are too many variables competing for attention. Simplifying the decision usually brings clarity fast.",
+          steps: [
+            "List your top 3 decision variables (money, schools, commute, space, timing, etc.).",
+            "Remove “noise” inputs (random headlines, conflicting opinions) for 7 days.",
+            "Do one focused comparison: Stay vs Move — what improves, what gets harder?"
+          ]
+        };
+      }
+      return {
+        summary: "This decision is carrying more weight than it should. The best next step isn’t rushing — it’s reducing complexity so the choice becomes obvious.",
+        steps: [
+          "Shrink the decision: what’s the next smallest step that creates clarity (not commitment)?",
+          "Separate facts from hypotheticals: what do you know for sure today?",
+          "If you want help, ask someone to simplify the options — not to sell you on one."
+        ]
+      };
+    }
+
+    function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
+
+    function showError(msg) {
+      errorEl.textContent = msg;
+      errorEl.style.display = "block";
+      errorEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    // analytics: pageview-ish event
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push({ event: "decision_quiz_view" });
+  </script>
+</body>
+</html>
