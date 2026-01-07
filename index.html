@@ -46,6 +46,11 @@
     .top { display:flex; gap:12px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; }
     .brand { font-size: 12px; color:#666; }
     .error { color:#b00020; font-weight: 600; margin-top: 10px; }
+    .section { margin-top: 14px; padding-top: 14px; border-top: 1px solid #e6e6e6; }
+    .field { display:flex; flex-direction:column; gap:6px; margin-top: 10px; }
+    input[type="email"] { padding: 12px; border-radius: 10px; border:1px solid #ddd; font-size: 14px; }
+    .success { color:#0b6; font-weight: 700; margin-top: 10px; }
+    .tiny { font-size: 12px; color:#666; }
   </style>
 </head>
 
@@ -89,21 +94,69 @@
 
         <ul class="muted" id="nextSteps" style="margin:10px 0 0 18px;"></ul>
 
+        <!-- OPTIONAL CONTEXT + OPT-IN -->
+        <div class="section">
+          <p class="small" style="margin:0 0 10px;">
+            <strong>Optional</strong> — a little context can make the score more useful.
+          </p>
+
+          <div id="intentBlock">
+            <div class="q-title" style="margin:0 0 10px;">Are you currently thinking about:</div>
+            <div class="scale" style="gap:8px;">
+              <label class="row"><input type="radio" name="intent" value="Selling" /> <div>Selling</div></label>
+              <label class="row"><input type="radio" name="intent" value="Buying" /> <div>Buying</div></label>
+              <label class="row"><input type="radio" name="intent" value="Both" /> <div>Both</div></label>
+              <label class="row"><input type="radio" name="intent" value="Not sure" /> <div>Not sure</div></label>
+            </div>
+            <div class="tiny" style="margin-top:8px;">You can leave this blank.</div>
+          </div>
+
+          <div class="field">
+            <label class="small" style="display:flex; gap:10px; align-items:flex-start;">
+              <input type="checkbox" id="optInCheck" />
+              <span><strong>Send my score + answer</strong> so you can respond with a more specific take.</span>
+            </label>
+          </div>
+
+          <div id="emailBlock" style="display:none;">
+            <div class="field">
+              <label for="email" class="small"><strong>Email</strong> <span class="tiny">(Only used to respond to this request.)</span></label>
+              <input type="email" id="email" placeholder="you@example.com" autocomplete="email" />
+            </div>
+
+            <div class="btns" style="margin-top:12px;">
+              <button class="primary" id="btnSend" type="button">Send</button>
+              <button class="secondary" id="btnCancelSend" type="button">Cancel</button>
+            </div>
+
+            <div id="sendStatus" class="tiny" style="margin-top:8px;"></div>
+            <div id="sendSuccess" class="success" style="display:none;">Sent. Thank you.</div>
+          </div>
+        </div>
+
         <div class="footer-note">
-          <strong>Privacy note:</strong> this page doesn’t ask for your name, email, or phone. If analytics are enabled, it may record anonymous, aggregated responses to help identify common themes (no personal info).
+          <strong>Privacy note:</strong> this page doesn’t ask for your name, email, or phone to view results.
+          If analytics are enabled, it may record anonymous, aggregated responses to help identify common themes (no personal info).
         </div>
       </div>
     </div>
   </div>
 
   <script>
+    // =========================
+    // CONFIG: lead submission
+    // =========================
+    // Recommended: Formspree (free tier is fine to start). Create a form and paste the endpoint URL here.
+    // Example: https://formspree.io/f/abcdwxyz
+    const FORM_ENDPOINT = https://formspree.io/f/meeoyzgj
+
     // ====== Quiz content (toned-down, decision-language) ======
     const QUESTIONS = [
       { id: "q1", text: "I have a lot of moving pieces in my life right now.", type: "friction" },
       { id: "q2", text: "I tend to delay big decisions when too many variables are involved.", type: "friction" },
       { id: "q3", text: "Thinking about housing decisions feels more complicated than it should.", type: "friction" },
 
-      { id: "q4", text: "I feel confident I understand my financial options.", type: "reverse" }, // reverse scored
+      { id: "q4", text: "I feel confident I understand my financial options.", type: "reverse" },
 
       { id: "q5", text: "Different advice has made this decision harder, not easier.", type: "friction" },
       { id: "q6", text: "I’m unsure which details actually matter most right now.", type: "friction" },
@@ -112,7 +165,7 @@
       { id: "q8", text: "I worry about making the wrong move more than missing the right one.", type: "friction" },
       { id: "q9", text: "I’ve second-guessed this decision more than once.", type: "friction" },
 
-      { id: "q10", text: "I currently have the time and focus to handle a move smoothly.", type: "reverse" } // reverse scored
+      { id: "q10", text: "I currently have the time and focus to handle a move smoothly.", type: "reverse" }
     ];
 
     const OPTIONS = [
@@ -133,7 +186,19 @@
     const nextSteps = document.getElementById("nextSteps");
     const errorEl = document.getElementById("error");
 
-    // Build UI
+    // Opt-in UI
+    const optInCheck = document.getElementById("optInCheck");
+    const emailBlock = document.getElementById("emailBlock");
+    const emailInput = document.getElementById("email");
+    const btnSend = document.getElementById("btnSend");
+    const btnCancelSend = document.getElementById("btnCancelSend");
+    const sendStatus = document.getElementById("sendStatus");
+    const sendSuccess = document.getElementById("sendSuccess");
+
+    // State
+    let lastComputed = null; // { clarity, band, answers, intent }
+
+    // Build quiz UI
     QUESTIONS.forEach((q, idx) => {
       const qWrap = document.createElement("div");
       qWrap.className = "q";
@@ -167,7 +232,14 @@
       result.style.display = "none";
       errorEl.style.display = "none";
 
-      // analytics: reset event
+      // reset opt-in UI
+      optInCheck.checked = false;
+      emailBlock.style.display = "none";
+      emailInput.value = "";
+      sendStatus.textContent = "";
+      sendSuccess.style.display = "none";
+      lastComputed = null;
+
       window.dataLayer = window.dataLayer || [];
       window.dataLayer.push({ event: "decision_quiz_reset" });
     });
@@ -178,7 +250,7 @@
         return;
       }
 
-      const answers = getAnswers();          // raw 1..5
+      const answers = getAnswers();
       const frictionRaw = computeFrictionRaw(answers); // 10..50
       const frictionPct = ((frictionRaw - 10) / 40) * 100; // 0..100
       const clarity = clamp(Math.round(100 - frictionPct), 0, 100); // 0..100 (higher = better)
@@ -197,19 +269,134 @@
         nextSteps.appendChild(li);
       });
 
+      // reset opt-in UI on new score
+      optInCheck.checked = false;
+      emailBlock.style.display = "none";
+      emailInput.value = "";
+      sendStatus.textContent = "";
+      sendSuccess.style.display = "none";
+
       result.style.display = "block";
       result.scrollIntoView({ behavior: "smooth", block: "start" });
 
-      // ====== Anonymous analytics event via dataLayer ======
-      // NOTE: this contains no PII, just answers + score.
+      // Store for later opt-in submission
+      lastComputed = { clarity, band, answers, intent: getIntent() };
+
+      // Anonymous analytics (NO email)
       window.dataLayer = window.dataLayer || [];
       window.dataLayer.push({
         event: "decision_quiz_submit",
         decision_clarity_score: clarity,
         decision_clarity_band: band,
-        // Include question answers (q1..q10). GA4 supports up to 25 event params.
+        decision_intent: lastComputed.intent || "Unanswered",
         ...answers
       });
+    });
+
+    // Intent analytics (anonymous)
+    document.getElementById("intentBlock").addEventListener("change", () => {
+      const intent = getIntent();
+      if (lastComputed) lastComputed.intent = intent;
+
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({
+        event: "decision_quiz_intent_select",
+        decision_intent: intent
+      });
+    });
+
+    // Opt-in toggle: reveal email field only after consent
+    optInCheck.addEventListener("change", () => {
+      if (!lastComputed) {
+        optInCheck.checked = false;
+        showError("Get your score first, then you can optionally send it.");
+        return;
+      }
+
+      emailBlock.style.display = optInCheck.checked ? "block" : "none";
+      sendStatus.textContent = "";
+      sendSuccess.style.display = "none";
+
+      if (optInCheck.checked) {
+        emailInput.focus();
+
+        // Anonymous analytics: they opted-in (still no email)
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push({
+          event: "decision_quiz_optin_open",
+          decision_clarity_score: lastComputed.clarity,
+          decision_clarity_band: lastComputed.band,
+          decision_intent: getIntent() || "Unanswered"
+        });
+      }
+    });
+
+    btnCancelSend.addEventListener("click", () => {
+      optInCheck.checked = false;
+      emailBlock.style.display = "none";
+      emailInput.value = "";
+      sendStatus.textContent = "";
+      sendSuccess.style.display = "none";
+    });
+
+    btnSend.addEventListener("click", async () => {
+      if (!lastComputed) {
+        showError("Please get your score first.");
+        return;
+      }
+
+      const email = (emailInput.value || "").trim();
+      if (!email || !isValidEmail(email)) {
+        sendStatus.textContent = "Please enter a valid email address.";
+        return;
+      }
+
+      if (!FORM_ENDPOINT || FORM_ENDPOINT.includes("PASTE_YOUR_FORMSPREE_ENDPOINT_HERE")) {
+        sendStatus.textContent = "Form endpoint not configured yet.";
+        return;
+      }
+
+      btnSend.disabled = true;
+      sendStatus.textContent = "Sending…";
+      sendSuccess.style.display = "none";
+
+      const payload = {
+        email,
+        decision_clarity_score: lastComputed.clarity,
+        decision_clarity_band: lastComputed.band,
+        decision_intent: getIntent() || "Unanswered",
+        // Send answers to YOU via the form endpoint (not to analytics)
+        ...lastComputed.answers,
+        submitted_at_iso: new Date().toISOString(),
+        page: window.location.href
+      };
+
+      try {
+        const res = await fetch(FORM_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) throw new Error("non-200");
+
+        sendStatus.textContent = "";
+        sendSuccess.style.display = "block";
+
+        // Analytics: lead submit event WITHOUT email
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push({
+          event: "decision_quiz_lead_submit",
+          decision_clarity_score: lastComputed.clarity,
+          decision_clarity_band: lastComputed.band,
+          decision_intent: getIntent() || "Unanswered"
+        });
+
+      } catch (e) {
+        sendStatus.textContent = "Something didn’t go through. Please try again in a moment.";
+      } finally {
+        btnSend.disabled = false;
+      }
     });
 
     function allAnswered() {
@@ -226,15 +413,10 @@
     }
 
     function computeFrictionRaw(answers) {
-      // Most items are "friction" (higher = more drag). Reverse items are flipped.
       let sum = 0;
       QUESTIONS.forEach(q => {
         const v = answers[q.id];
-        if (q.type === "reverse") {
-          sum += (6 - v); // flip: 1->5, 5->1
-        } else {
-          sum += v;
-        }
+        sum += (q.type === "reverse") ? (6 - v) : v;
       });
       return sum; // 10..50
     }
@@ -250,7 +432,7 @@
         return {
           summary: "You’re thinking clearly. Any delay is likely strategic (timing, logistics, or waiting on one missing detail) rather than confusion.",
           steps: [
-            "Run a simple numbers check (equity, monthly payment, and realistic next-home budget).",
+            "Run a simple numbers check (equity, monthly payment, realistic budget).",
             "Pick a rough timeline window (even if it’s flexible).",
             "Identify the one missing piece that would make you 10% more confident."
           ]
@@ -260,8 +442,8 @@
         return {
           summary: "You’re not far off — it just sounds like there are too many variables competing for attention. Simplifying the decision usually brings clarity fast.",
           steps: [
-            "List your top 3 decision variables (money, schools, commute, space, timing, etc.).",
-            "Remove “noise” inputs (random headlines, conflicting opinions) for 7 days.",
+            "List your top 3 decision variables (money, schools, commute, space, timing).",
+            "Remove “noise” inputs (headlines, conflicting opinions) for 7 days.",
             "Do one focused comparison: Stay vs Move — what improves, what gets harder?"
           ]
         };
@@ -276,6 +458,16 @@
       };
     }
 
+    function getIntent() {
+      const el = document.querySelector(`input[name="intent"]:checked`);
+      return el ? el.value : "";
+    }
+
+    function isValidEmail(email) {
+      // simple, practical email check
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    }
+
     function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
 
     function showError(msg) {
@@ -284,7 +476,7 @@
       errorEl.scrollIntoView({ behavior: "smooth", block: "center" });
     }
 
-    // analytics: pageview-ish event
+    // analytics: view event
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push({ event: "decision_quiz_view" });
   </script>
